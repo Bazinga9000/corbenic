@@ -29,6 +29,7 @@ data TcErrorShape
     | TcCouldNotUnify
     | TcInfiniteType
     | TcInfiniteKind
+    | TcInfiniteAlias
     | TcIllegalTypeApp
     | TcKindMismatch
     | TcDeclaredPrimitive Text
@@ -39,6 +40,7 @@ data TcErrorShape
     | TcSkolemEscape
     | TcPatternArity Identifier Natural Natural
     | TcClassArity Identifier Natural Natural
+    | TcAliasArity Identifier Natural Natural
     | TcBadDoBlockEnding
     | TcBug Text
     | TcNYI Text
@@ -51,6 +53,7 @@ tcErrorShape (TCUnboundClass i) = TcUnboundClass i
 tcErrorShape (TCCouldNotUnify _ _) = TcCouldNotUnify
 tcErrorShape (TCInfiniteType _ _) = TcInfiniteType
 tcErrorShape (TCInfiniteKind _ _) = TcInfiniteKind
+tcErrorShape (TCInfiniteAlias _) = TcInfiniteAlias
 tcErrorShape (TCIllegalTypeApp _) = TcIllegalTypeApp
 tcErrorShape (TCKindMismatch _ _) = TcKindMismatch
 tcErrorShape (TCDeclaredPrimitive t) = TcDeclaredPrimitive t
@@ -61,6 +64,7 @@ tcErrorShape (TCDuplicateDeclaration i) = TcDuplicateDeclaration i
 tcErrorShape (TCSkolemEscape _) = TcSkolemEscape
 tcErrorShape (TCPatternArity i n m) = TcPatternArity i n m
 tcErrorShape (TCClassArity i n m) = TcClassArity i n m
+tcErrorShape (TCAliasArity i n m) = TcAliasArity i n m
 tcErrorShape TCBadDoBlockEnding = TcBadDoBlockEnding
 tcErrorShape (TCBug t) = TcBug t
 tcErrorShape (TCNYI t) = TcNYI t
@@ -217,6 +221,8 @@ typeCheckErrTests =
         , testCase "duplicate_constructor_across" $ runCase (TypeCheckE (TcDuplicateDeclaration (IdentRaw "C"))) (decodeUtf8 $(embedFileRelative "test/Cases/typecheckerr/duplicate_constructor_across.corb"))
         , testCase "constructor_shadows_term" $ runCase (TypeCheckE (TcDuplicateDeclaration (IdentRaw "MkA"))) (decodeUtf8 $(embedFileRelative "test/Cases/typecheckerr/constructor_shadows_term.corb"))
         , testCase "duplicate_alias_parameter" $ runCase (TypeCheckE (TcDuplicateDeclaration (IdentRaw "a"))) (decodeUtf8 $(embedFileRelative "test/Cases/typecheckerr/duplicate_alias_parameter.corb"))
+        , testCase "type_alias_cycle" $ runCase (TypeCheckE TcInfiniteAlias) (decodeUtf8 $(embedFileRelative "test/Cases/typecheckerr/type_alias_cycle.corb"))
+        , testCase "type_alias_undersaturated" $ runCase (TypeCheckE (TcAliasArity (IdentRaw "T") 1 0)) (decodeUtf8 $(embedFileRelative "test/Cases/typecheckerr/type_alias_undersaturated.corb"))
         ]
 
 -- cases that should typecheck (with no implicit prelude)
@@ -262,6 +268,13 @@ typeCheckTests =
         , testCase "data_pattern_match" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/data_pattern_match.corb"))
         , testCase "data_either_isleft" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/data_either_isleft.corb"))
         , testCase "data_ctor_type_punning" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/data_ctor_type_punning.corb"))
+        , testCase "type_alias" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias.corb"))
+        , testCase "type_alias_params" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_params.corb"))
+        , testCase "type_alias_nested" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_nested.corb"))
+        , testCase "type_alias_data" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_data.corb"))
+        , testCase "type_alias_diamond" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_diamond.corb"))
+        , testCase "type_alias_shadow" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_shadow.corb"))
+        , testCase "type_alias_shadow_var" $ runCase TypeChecks (decodeUtf8 $(embedFileRelative "test/Cases/typechecks/type_alias_shadow_var.corb"))
         ]
 
 caseTests :: TestTree

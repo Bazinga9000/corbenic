@@ -64,6 +64,7 @@ library
                      , Frontend.TypeChecker.Infer
                      , Frontend.TypeChecker.KindSubst
                      , Frontend.TypeChecker.KindChecking
+                     , Frontend.TypeChecker.Expand
                      , Frontend.IOPipeline
                      , Syntax.Chars
                      , Syntax.Documentation

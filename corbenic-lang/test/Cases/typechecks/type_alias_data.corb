@@ -1,0 +1,5 @@
+▣ Foo
+Box a ≗ MkBox a
+U ≘ Box ℤ
+f ⠛ U → U
+f ≔ λx ↦ x

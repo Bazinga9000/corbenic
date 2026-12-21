@@ -44,6 +44,7 @@ data TcState = TcState
     { _metaN :: Natural
     , _rigidN :: Natural
     , _kindN :: Natural
+    , _identN :: Natural
     , _currentSubst :: Subst
     , _kindSubst :: KSubst
     }
@@ -64,7 +65,7 @@ makeLenses ''TcState
 makeLenses ''TcEnv
 
 -- generate a fresh name by incrementing a lens and applying a ctor
-freshName :: (Natural -> TypeVarName) -> Lens' TcState Natural -> Tc TypeVarName
+freshName :: (Natural -> a) -> Lens' TcState Natural -> Tc a
 freshName ctor l = ctor <$> ((l %= (+ 1)) *> use l)
 
 -- spawn a fresh typeVar
@@ -100,6 +101,9 @@ freshKind = do
     n <- use kindN
     kindN %= (+ 1)
     return . CKVar . KindVar $ n
+
+freshIdentifier :: Tc Identifier
+freshIdentifier = freshName IdentGenerated identN
 
 -- locally bind an identifier to a fresh type variable within a given typechecker computation
 bindToTVar :: Annotated Span Identifier -> Tc a -> Tc (TypeVar, a)

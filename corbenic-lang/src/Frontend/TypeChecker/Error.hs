@@ -15,6 +15,7 @@ data TypeCheckerErrorKind
     | TCCouldNotUnify CorbenicType CorbenicType
     | TCInfiniteType TypeVar CorbenicType
     | TCInfiniteKind KindVar CorbenicKind
+    | TCInfiniteAlias Identifier
     | TCIllegalTypeApp CorbenicType
     | TCMissingInstance Pred
     | TCAmbiguousType CorbenicType
@@ -23,6 +24,7 @@ data TypeCheckerErrorKind
     | TCSkolemEscape CorbenicType
     | TCPatternArity Identifier Natural Natural
     | TCClassArity Identifier Natural Natural
+    | TCAliasArity Identifier Natural Natural
     | TCBadDoBlockEnding
     | TCKindMismatch CorbenicKind CorbenicKind
     | TCDeclaredPrimitive Text
@@ -37,6 +39,7 @@ instance Pretty TypeCheckerErrorKind where
     prettyPrint (TCCouldNotUnify t1 t2) = "Could not unify: " <> prettyPrint t1 <> " and " <> prettyPrint t2
     prettyPrint (TCInfiniteType a b) = "Infinite type: " <> prettyPrint a <> " occurs in " <> prettyPrint b
     prettyPrint (TCInfiniteKind a b) = "Infinite kind: " <> prettyPrint a <> " occurs in " <> prettyPrint b
+    prettyPrint (TCInfiniteAlias a) = "Infinite alias: " <> prettyPrint a
     prettyPrint (TCIllegalTypeApp t) = "Type application applied to expression of illegal type " <> prettyPrint t
     prettyPrint (TCMissingInstance predicate) = "Missing instance: " <> prettyPrint predicate
     prettyPrint (TCAmbiguousType t) = "Ambiguous type: " <> prettyPrint t
@@ -45,6 +48,7 @@ instance Pretty TypeCheckerErrorKind where
     prettyPrint (TCSkolemEscape tv) = "Skolem " <> prettyPrint tv <> " escaped its scope"
     prettyPrint (TCPatternArity ident expected got) = "Constructor " <> prettyPrint ident <> " should have " <> show expected <> (if expected == 1 then " argument" else " arguments") <> " but got " <> show got
     prettyPrint (TCClassArity ident expected got) = "Class " <> prettyPrint ident <> " should have " <> show expected <> (if expected == 1 then " argument" else " arguments") <> " but got " <> show got
+    prettyPrint (TCAliasArity ident expected got) = "Alias " <> prettyPrint ident <> " should have " <> show expected <> (if expected == 1 then " argument" else " arguments") <> " but got " <> show got
     prettyPrint TCBadDoBlockEnding = "🝣 block must end with an expression"
     prettyPrint (TCKindMismatch k1 k2) = "Could not match kind " <> prettyPrint k1 <> " " <> prettyPrint k2
     prettyPrint (TCDeclaredPrimitive t) = "Primitives cannot be user-defined: " <> prettyPrint (IdentPrimitive t)

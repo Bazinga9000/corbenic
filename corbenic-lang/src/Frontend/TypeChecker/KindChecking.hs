@@ -62,11 +62,11 @@ instance Kinded CorbenicType where
         k2 <- freshKind
         unifyKind sp kf (CKArr kx k2)
         return k2
-    kindOf (CTTuple sp ts) = mapM kindOf ts >>= mapM (unifyKind sp CKStar) >> return CKStar
+    kindOf (CTTuple sp ts) = mapM kindOf ts >>= mapM_ (unifyKind sp CKStar) >> return CKStar
     kindOf (CTPred _ _) = return CKConstraint
     kindOf (CTForall sp _ body) = kindOf body >>= unifyKind sp CKStar >> return CKStar
     kindOf (CTExists sp _ body) = kindOf body >>= unifyKind sp CKStar >> return CKStar
-    kindOf (CTConstrained sp ps t) = mapM kindOf ps >>= mapM (unifyKind sp CKConstraint) >> kindOf t
+    kindOf (CTConstrained sp ps t) = mapM kindOf ps >>= mapM_ (unifyKind sp CKConstraint) >> kindOf t
 
 
     defaultKind (CTVar tv) = CTVar <$> defaultKind tv
@@ -88,7 +88,7 @@ instance Kinded Pred where
                 wanted <- mapM zonkKind $ clsParamKinds cls
                 got <- mapM kindOf ts
                 case length wanted == length got of
-                    True -> zipWithM (unifyKind sp) wanted got >> return CKConstraint
+                    True -> zipWithM_ (unifyKind sp) wanted got >> return CKConstraint
                     False -> throwError $ TypeCheckerError sp $ TCClassArity i (fromIntegral (length wanted)) (fromIntegral (length got))
     kindOf (Equal sp a b) = do
         ka <- kindOf a

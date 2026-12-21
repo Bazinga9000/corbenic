@@ -5,6 +5,7 @@ import Control.Monad.Except
 import Data.Map qualified as M
 import Data.Set qualified as S
 import Frontend.TypeChecker.Error
+import Frontend.TypeChecker.Expand
 import Frontend.TypeChecker.Seed
 import Frontend.TypeChecker.Subst
 import Frontend.TypeChecker.Tc
@@ -40,9 +41,12 @@ isHigherRank t = go (stripSpine t)
 -- realize a parsed type into the internal type representation
 -- also performs kind checking
 realize :: SurfaceType Span -> Tc CorbenicType
-realize st = case isHigherRank st of
-    True -> throwError $ TypeCheckerError (spanOf st) (TCNYI "higher rank types")
-    False -> realize' st >>= (\t -> kindOf t >> return t)
+realize st = do
+    aliases <- askFor tcAliases
+    st' <- expandAliases aliases st
+    case isHigherRank st' of
+        True -> throwError $ TypeCheckerError (spanOf st') (TCNYI "higher rank types")
+        False -> realize' st' >>= (\t -> kindOf t >> return t)
 
 -- realize without kind checking
 realize' :: SurfaceType Span -> Tc CorbenicType

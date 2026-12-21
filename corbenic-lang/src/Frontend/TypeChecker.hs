@@ -11,6 +11,7 @@ import Frontend.TypeChecker.Infer
 import Frontend.TypeChecker.Realize
 import Frontend.TypeChecker.Tc
 import Frontend.TypeChecker.Types
+import Frontend.TypeChecker.Expand
 import Syntax.Identifier
 import Syntax.Location
 import Syntax.Surface
@@ -34,7 +35,7 @@ instance Named DataHeader where
 
 
 collectDataHeaders :: [MaybeExported SurfaceDeclaration Span] -> [DataHeader]
-collectDataHeaders = catMaybes . map collect
+collectDataHeaders = mapMaybe collect
   where
     collect (Exported sp (SDData sdd)) = Just $ headerD (Visible sp) sdd
     collect (Hidden sp (SDData sdd)) = Just $ headerD (Invisible sp) sdd
@@ -57,14 +58,14 @@ makeDataType h = do
         (Annotated sp ident) -> do
             tv <- freshKind >>= freshMetavarTV sp
             return (ident, tv)
-    let k = foldr CKArr CKStar (map (tvKind . snd) ps)
-    return $ (annVal (dhName h), k, ps)
+    let k = foldr (CKArr . tvKind . snd) CKStar ps
+    return (annVal (dhName h), k, ps)
 
 -- given the fresh tvars of the type's parameters, infer a type for a specific constructor
 makeCtor :: DataHeader -> [(Identifier, TypeVar)] -> SurfaceTypeConstructor Span -> Tc (Identifier, Scheme)
 makeCtor h ps (SurfaceTypeConstructor _ _ (Annotated sp cn) fields) = do
     fieldTypes <- mapM realize fields
-    let resultType = foldl' applyOne ctorType (map snd ps) where
+    let resultType = foldl' applyOne ctorType (map snd ps)
         ctorType = CTCon sp (annVal (dhName h))
         applyOne t tv = CTApp sp t (CTVar tv)
     let body = foldr (mkFun sp) resultType fieldTypes
@@ -84,7 +85,7 @@ instance Named AliasHeader where
     getName = getName . ahName
 
 collectAliasHeaders :: [MaybeExported SurfaceDeclaration Span] -> [AliasHeader]
-collectAliasHeaders = catMaybes . map collect where
+collectAliasHeaders = mapMaybe collect where
     collect (Exported sp (SDTypeAlias (SurfaceTypeAlias _ _ n p b))) = Just $ AliasHeader (Visible sp) n p b
     collect (Hidden sp (SDTypeAlias (SurfaceTypeAlias _ _ n p b))) = Just $ AliasHeader (Invisible sp) n p b
     collect _ = Nothing
@@ -92,7 +93,8 @@ collectAliasHeaders = catMaybes . map collect where
 registerAlias :: AliasHeader -> Tc (Identifier, ([Located Identifier], SurfaceType Span))
 registerAlias (AliasHeader _ name params body) = do
     checkDupes params
-    return (annVal name, (params, body))
+    body' <- renameQuantifierBinders body
+    return (annVal name, (params, body'))
 
 registerAliases :: [AliasHeader] -> Tc a -> Tc a
 registerAliases as cont = do
@@ -105,14 +107,14 @@ checkData hds cont = do
 
     -- machinery for getting the relevant param variables
     let paramVars = M.fromList $ map (\(a,b,c) -> (a,(b,c))) outs
-    let getParamVars dh = fromMaybe [] $ snd <$> M.lookup (annVal (dhName dh)) paramVars
+    let getParamVars dh = maybe [] snd (M.lookup (annVal (dhName dh)) paramVars)
     let getParamVarsAsMap = M.fromList . getParamVars
     let withParamVars dh = over tcTypeVars (M.union (getParamVarsAsMap dh))
 
     let kMap = map (\(ident, k, _) -> (ident, k)) outs
     local (over tcTyCons (M.union (fromList kMap))) $ do
         let mkOne dh = local (withParamVars dh) $
-                mapM (\ctor -> makeCtor dh (getParamVars dh) (unMaybeExported ctor)) (dhCtors dh)
+                mapM (makeCtor dh (getParamVars dh) . unMaybeExported) (dhCtors dh)
         ctorTerms <- join <$> mapM mkOne hds
         local (over tcTerms (M.union (fromList ctorTerms))) cont
 
@@ -133,7 +135,7 @@ instance Named TermHeader where
 data Visibility = Visible Span | Invisible Span
 
 collectTermHeaders :: [MaybeExported SurfaceDeclaration Span] -> [TermHeader]
-collectTermHeaders = catMaybes . map collect
+collectTermHeaders = mapMaybe collect
   where
     collect (Exported sp (SDTerm mSig td)) = Just $ header (Visible sp) mSig td
     collect (Hidden sp (SDTerm mSig td)) = Just $ header (Invisible sp) mSig td
@@ -204,7 +206,7 @@ initialTcEnv fflags = TcEnv
     }
 
 initialTcState :: TcState
-initialTcState = TcState { _metaN = 0, _rigidN = 0, _kindN = 0, _currentSubst = mempty, _kindSubst = mempty }
+initialTcState = TcState { _metaN = 0, _rigidN = 0, _kindN = 0, _identN = 0, _currentSubst = mempty, _kindSubst = mempty }
 
 runTc :: FrontendFlags -> Tc a -> Either TypeCheckerError (a, [TypeCheckerWarning])
 runTc fflags m =
