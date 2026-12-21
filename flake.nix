@@ -19,11 +19,16 @@
         { self', pkgs, lib, ... }:
         {
           haskellProjects.default = {
-            basePackages = pkgs.haskell.packages.ghc910;
+            basePackages = pkgs.haskell.packages.ghc912;
 
             packages = {
             };
             settings = {
+              # -Werror in the .cabal files trips Cabal's sdist distribution-quality check
+              corbenic-lang.buildFromSdist = false;
+              corbenic-common.buildFromSdist = false;
+              corbenic-repl.buildFromSdist = false;
+              corbenic-site.buildFromSdist = false;
             };
             devShell = {
               enable = true;
